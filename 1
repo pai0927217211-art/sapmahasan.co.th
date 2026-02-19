@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRO Gallery System</title>
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+
+body {
+  background: #0f172a;
+  color: #fff;
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 240px;
+  background: #111827;
+  padding: 20px;
+}
+
+.sidebar h2 {
+  margin-bottom: 30px;
+  text-align: center;
+  color: #38bdf8;
+}
+
+.sidebar button {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: #1f2937;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: 0.3s;
+}
+
+.sidebar button:hover {
+  background: #38bdf8;
+  color: #000;
+}
+
+.content {
+  flex: 1;
+  padding: 30px;
+}
+
+.page { display: none; }
+.page.active { display: block; }
+
+.card {
+  background: #1e293b;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+input, button {
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+}
+
+input[type="text"] {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+button.primary {
+  background: #38bdf8;
+  color: #000;
+  cursor: pointer;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px,1fr));
+  gap: 15px;
+}
+
+.image-card {
+  background: #111827;
+  padding: 10px;
+  border-radius: 10px;
+  position: relative;
+}
+
+.image-card img {
+  width: 100%;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.image-card h4 {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.actions {
+  margin-top: 5px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.actions button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.8);
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal img {
+  max-width: 90%;
+  max-height: 80%;
+}
+
+.modal.active { display: flex; }
+
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <h2>PRO SYSTEM</h2>
+  <button onclick="navigate('dashboard')">Dashboard</button>
+  <button onclick="navigate('gallery')">Gallery</button>
+  <button onclick="navigate('upload')">Upload</button>
+  <button onclick="navigate('settings')">Settings</button>
+</div>
+
+<div class="content">
+
+  <div id="dashboard" class="page active">
+    <div class="card">
+      <h1>Dashboard</h1>
+      <p>จำนวนรูปทั้งหมด: <span id="totalImages">0</span></p>
+    </div>
+  </div>
+
+  <div id="gallery" class="page">
+    <h1>Gallery</h1>
+    <div class="gallery" id="galleryContainer"></div>
+  </div>
+
+  <div id="upload" class="page">
+    <h1>Upload Image</h1>
+    <div class="card">
+      <input type="text" id="imageTitle" placeholder="ชื่อรูป">
+      <input type="file" id="imageInput" accept="image/*">
+      <br><br>
+      <button class="primary" onclick="addImage()">เพิ่มรูป</button>
+    </div>
+  </div>
+
+  <div id="settings" class="page">
+    <h1>Settings</h1>
+    <div class="card">
+      <button onclick="clearAll()" class="primary">ลบข้อมูลทั้งหมด</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal" id="modal" onclick="closeModal()">
+  <img id="modalImage">
+</div>
+
+<script>
+let images = JSON.parse(localStorage.getItem("galleryData")) || [];
+
+function navigate(page) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(page).classList.add("active");
+}
+
+function saveData() {
+  localStorage.setItem("galleryData", JSON.stringify(images));
+  updateDashboard();
+}
+
+function updateDashboard() {
+  document.getElementById("totalImages").innerText = images.length;
+}
+
+function addImage() {
+  const fileInput = document.getElementById("imageInput");
+  const title = document.getElementById("imageTitle").value;
+  const file = fileInput.files[0];
+
+  if (!file) return alert("กรุณาเลือกไฟล์");
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    images.push({
+      id: Date.now(),
+      title: title || "ไม่มีชื่อ",
+      src: e.target.result
+    });
+    saveData();
+    renderGallery();
+    fileInput.value = "";
+    document.getElementById("imageTitle").value = "";
+    alert("เพิ่มรูปสำเร็จ");
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderGallery() {
+  const container = document.getElementById("galleryContainer");
+  container.innerHTML = "";
+
+  images.forEach(img => {
+    const div = document.createElement("div");
+    div.className = "image-card";
+    div.innerHTML = `
+      <img src="${img.src}" onclick="openModal('${img.src}')">
+      <h4 contenteditable="true" onblur="editTitle(${img.id}, this.innerText)">${img.title}</h4>
+      <div class="actions">
+        <button onclick="deleteImage(${img.id})">ลบ</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function deleteImage(id) {
+  images = images.filter(img => img.id !== id);
+  saveData();
+  renderGallery();
+}
+
+function editTitle(id, newTitle) {
+  const img = images.find(i => i.id === id);
+  img.title = newTitle;
+  saveData();
+}
+
+function openModal(src) {
+  document.getElementById("modalImage").src = src;
+  document.getElementById("modal").classList.add("active");
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.remove("active");
+}
+
+function clearAll() {
+  if(confirm("ลบทั้งหมดจริงไหม?")) {
+    images = [];
+    saveData();
+    renderGallery();
+  }
+}
+
+updateDashboard();
+renderGallery();
+</script>
+
+</body>
+</html>
